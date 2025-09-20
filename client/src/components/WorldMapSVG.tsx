@@ -333,7 +333,7 @@ export default function WorldMapSVG({
   };
 
   return (
-    <div className="w-full h-full flex flex-col bg-gradient-to-b from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl overflow-hidden">
+    <div className="w-full flex flex-col bg-gradient-to-b from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl overflow-hidden">
       {/* View Toggle */}
       <div className="flex justify-center p-2">
         <Button
@@ -350,7 +350,7 @@ export default function WorldMapSVG({
       </div>
       
       {/* Map Container */}
-      <div className="flex-1 min-h-0 relative">
+      <div className="h-[clamp(320px,60vh,720px)] relative">
         {isLoading && (
           <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 z-10">
             <div className="text-center">
