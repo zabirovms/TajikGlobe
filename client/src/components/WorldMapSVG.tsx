@@ -85,12 +85,42 @@ export default function WorldMapSVG({
   const chartInstanceRef = useRef<am5map.MapChart | null>(null);
   const polygonSeriesRef = useRef<am5map.MapPolygonSeries | null>(null);
   const [isGlobeView, setIsGlobeView] = useState(false);
+  const previousPolygonRef = useRef<am5map.MapPolygon | null>(null);
 
   // Helper function to get continent by country code
   const getContinentByCountry = (countryCode: string): Continent | undefined => {
     return continents.find(continent => 
       continent.countries.includes(countryCode)
     );
+  };
+
+  // Function to select and center on a country (based on amCharts examples)
+  const selectCountry = (countryId: string) => {
+    if (!polygonSeriesRef.current || !chartInstanceRef.current) return;
+    
+    const dataItem = polygonSeriesRef.current.getDataItemById(countryId);
+    const target = dataItem?.get("mapPolygon");
+    
+    if (target && isGlobeView) {
+      const centroid = target.geoCentroid();
+      if (centroid) {
+        chartInstanceRef.current.animate({ 
+          key: "rotationX", 
+          to: -centroid.longitude, 
+          duration: 1500, 
+          easing: am5.ease.inOut(am5.ease.cubic) 
+        });
+        chartInstanceRef.current.animate({ 
+          key: "rotationY", 
+          to: -centroid.latitude, 
+          duration: 1500, 
+          easing: am5.ease.inOut(am5.ease.cubic) 
+        });
+      }
+    } else if (target && !isGlobeView) {
+      // For flat view, zoom to the country
+      polygonSeriesRef.current.zoomToDataItem(dataItem as any);
+    }
   };
 
   // Initialize map
@@ -160,38 +190,27 @@ export default function WorldMapSVG({
       fill: am5.color("#1D4ED8")
     });
 
-    // Handle clicks - using events.on for proper amCharts5 syntax
-    polygonSeries.mapPolygons.template.events.on("click", function(ev) {
-      const target = ev.target;
-      if (target && target.dataItem && target.dataItem.dataContext) {
+    // Handle clicks - improved based on amCharts examples  
+    polygonSeries.mapPolygons.template.on("active", function(active, target) {
+      // Clear previous selection
+      if (previousPolygonRef.current && previousPolygonRef.current !== target) {
+        previousPolygonRef.current.set("active", false);
+      }
+      
+      if (target && target.get("active") && target.dataItem && target.dataItem.dataContext) {
         const countryCode = (target.dataItem.dataContext as any).id as string;
         const continent = getContinentByCountry(countryCode);
         
         if (continent) {
           onContinentClick(continent.id);
-          
-          // For globe view, rotate to show the country
-          if (isGlobeView) {
-            const centroid = target.geoCentroid();
-            if (centroid) {
-              chart.animate({ 
-                key: "rotationX", 
-                to: -centroid.longitude, 
-                duration: 1500, 
-                easing: am5.ease.inOut(am5.ease.cubic) 
-              });
-              chart.animate({ 
-                key: "rotationY", 
-                to: -centroid.latitude, 
-                duration: 1500, 
-                easing: am5.ease.inOut(am5.ease.cubic) 
-              });
-            }
-          } else {
-            // For flat view, zoom to the clicked country
-            polygonSeries.zoomToDataItem(target.dataItem as any);
-          }
+          // Use the selectCountry function for proper rotation/zooming
+          selectCountry(countryCode);
         }
+        
+        previousPolygonRef.current = target;
+      } else if (target && !target.get("active")) {
+        // When deselected, go home
+        chart.goHome();
       }
     });
 
@@ -213,18 +232,18 @@ export default function WorldMapSVG({
 
     // Add globe-specific features
     if (isGlobeView) {
-      // Background series for globe
+      // Create background series for globe (based on amCharts examples)
       const backgroundSeries = chart.series.push(am5map.MapPolygonSeries.new(root, {}));
       backgroundSeries.mapPolygons.template.setAll({
-        fill: am5.color("#93C5FD"),
-        fillOpacity: 0.3,
+        fill: root.interfaceColors.get("alternativeBackground"),
+        fillOpacity: 0.1,
         strokeOpacity: 0
       });
       backgroundSeries.data.push({
         geometry: am5map.getGeoRectangle(90, 180, -90, -180)
       });
 
-      // Add graticule (grid lines)
+      // Add graticule (grid lines) - moved to front for proper layering
       const graticuleSeries = chart.series.unshift(
         am5map.GraticuleSeries.new(root, { step: 10 })
       );
