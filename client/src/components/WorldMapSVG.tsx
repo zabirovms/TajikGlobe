@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as am5 from "@amcharts/amcharts5";
 import * as am5map from "@amcharts/amcharts5/map";
-import am5geodata_worldLow from "@amcharts/amcharts5/geodata/worldLow";
+import am5geodata_worldLow from "@amcharts/amcharts5-geodata/worldLow";
 import am5themes_Animated from "@amcharts/amcharts5/themes/Animated";
 import { Button } from "@/components/ui/button";
 import { Globe, Map } from "lucide-react";
@@ -141,7 +141,7 @@ export default function WorldMapSVG({
     polygonSeries.mapPolygons.template.adapters.add("fill", (fill, target) => {
       const dataItem = target.dataItem;
       if (dataItem) {
-        const countryCode = dataItem.get("id");
+        const countryCode = dataItem.dataContext?.id as string;
         const continent = getContinentByCountry(countryCode);
         if (continent) {
           return am5.color(continent.color);
@@ -163,7 +163,7 @@ export default function WorldMapSVG({
     // Handle clicks
     polygonSeries.mapPolygons.template.on("active", function(active, target) {
       if (target && target.dataItem) {
-        const countryCode = target.dataItem.get("id");
+        const countryCode = target.dataItem.dataContext?.id as string;
         const continent = getContinentByCountry(countryCode);
         
         if (continent) {
@@ -188,17 +188,17 @@ export default function WorldMapSVG({
             }
           } else {
             // For flat view, zoom to the clicked country
-            polygonSeries.zoomToDataItem(target.dataItem);
+            polygonSeries.zoomToDataItem(target.dataItem as am5.DataItem<am5map.IMapPolygonSeriesDataItem>);
           }
         }
       }
     });
 
     // Handle mouse events
-    polygonSeries.mapPolygons.template.on("pointerover", function(ev) {
+    polygonSeries.mapPolygons.template.events.on("pointerover", function(ev) {
       const target = ev.target;
       if (target && target.dataItem) {
-        const countryCode = target.dataItem.get("id");
+        const countryCode = target.dataItem.dataContext?.id as string;
         const continent = getContinentByCountry(countryCode);
         if (continent) {
           onContinentHover(continent.id);
@@ -206,7 +206,7 @@ export default function WorldMapSVG({
       }
     });
 
-    polygonSeries.mapPolygons.template.on("pointerout", function() {
+    polygonSeries.mapPolygons.template.events.on("pointerout", function() {
       onContinentHover(undefined);
     });
 
