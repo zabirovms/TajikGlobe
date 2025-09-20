@@ -7,52 +7,164 @@ import GameModeSelector from "./GameModeSelector";
 import { useAudio } from "@/hooks/useAudio";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, Play, CheckCircle, XCircle } from "lucide-react";
+
+// Country names in Tajik language (subset of most commonly used countries)
+const countryNamesTajik: Record<string, string> = {
+  "TJ": "Тоҷикистон", "AF": "Афғонистон", "CN": "Чин", "IN": "Ҳиндустон", "PK": "Покистон", "IR": "Эрон", 
+  "KZ": "Қазоқистон", "KG": "Қирғизистон", "UZ": "Ӯзбакистон", "TM": "Туркманистон", "RU": "Русия",
+  "US": "Иёлоти Муттаҳидаи Амрико", "CA": "Канада", "BR": "Бразилия", "MX": "Мексика", "AR": "Аргентина",
+  "DE": "Олмон", "FR": "Фаронса", "GB": "Британияи Кабир", "IT": "Италия", "ES": "Испания", "PT": "Португалия",
+  "RO": "Румния", "PL": "Лаҳистон", "UA": "Украина", "TR": "Туркия", "GR": "Юнон", "NL": "Нидерландҳо",
+  "BE": "Белгия", "CH": "Швейтсария", "AT": "Австрия", "SE": "Шветсия", "NO": "Норвегия", "DK": "Дания",
+  "FI": "Финландия", "IS": "Исландия", "IE": "Ирландия", "LU": "Люксембург", "MT": "Малта", "CY": "Кипр",
+  "EE": "Эстония", "LV": "Латвия", "LT": "Литва", "CZ": "Чехия", "SK": "Словакия", "HU": "Маҷористон",
+  "SI": "Словения", "HR": "Хорватия", "BA": "Босния ва Ҳерсеговина", "RS": "Сербия", "ME": "Черногория",
+  "MK": "Македонияи Шимолӣ", "AL": "Албания", "BG": "Болгария", "MD": "Молдова", "BY": "Белорус",
+  "JP": "Япония", "KR": "Кореяи Ҷанубӣ", "KP": "Кореяи Шимолӣ", "TH": "Таиланд", "VN": "Ветнам",
+  "MY": "Малайзия", "SG": "Сингапур", "ID": "Индонезия", "PH": "Филиппин", "AU": "Австралия", "NZ": "Зеландияи Нав",
+  "EG": "Миср", "SA": "Арабистони Саудӣ", "AE": "Имороти Муттаҳидаи Араб", "IL": "Фаластин",
+  "JO": "Урдун", "LB": "Лубнон", "SY": "Сурия", "IQ": "Ироқ", "KW": "Кувайт", "QA": "Қатар",
+  "BH": "Баҳрайн", "OM": "Умон", "YE": "Яман", "LY": "Либия", "TN": "Тунис", "DZ": "Алҷазоир",
+  "MA": "Марокаш", "SD": "Судон", "ET": "Эфиопия", "KE": "Кения", "UG": "Уганда", "TZ": "Танзания",
+  "ZA": "Африқои Ҷанубӣ", "NG": "Ниҷерия", "GH": "Гана", "CI": "Кот-д'Ивуар", "SN": "Сенегал",
+  "ML": "Малӣ", "BF": "Буркина-Фасо", "NE": "Ниҷер", "TD": "Чад", "CM": "Камерун", "CG": "Конго",
+  "CD": "Ҷумҳурии Демократии Конго", "CF": "Ҷумҳурии Африқои Марказӣ", "GA": "Габон", "AO": "Ангола",
+  "ZM": "Замбия", "ZW": "Зимбабве", "BW": "Ботсвана", "NA": "Намибия", "MZ": "Мозамбик", "MW": "Малавӣ",
+  "MG": "Мадагаскар", "MU": "Маврикий", "SC": "Сейшел", "RE": "Реюнион"
+};
 
 interface Question {
   id: string;
   question: string;
   options: string[];
   correctAnswer: string;
-  continentId: string;
+  continentId?: string;
+  countryCode?: string;
+  type: 'continent' | 'country' | 'find-country';
 }
 
-//todo: remove mock functionality - replace with real question generation
+// Generate both continent and country questions
 const generateQuestions = (): Question[] => [
   {
     id: "1",
     question: "Кадом қитъа калонтарин дар ҷаҳон аст?",
     options: ["Африқо", "Осиё", "Аврупо", "Амрикои Шимолӣ"],
     correctAnswer: "Осиё",
-    continentId: "asia"
+    continentId: "asia",
+    type: "continent"
+  },
+  {
+    id: "1b",
+    question: "Тоҷикистонро дар нақша пайдо кунед",
+    options: [],
+    correctAnswer: "TJ",
+    countryCode: "TJ",
+    type: "find-country"
+  },
+  {
+    id: "1c",
+    question: "Дар кадом кишвар пойтахти Вашингтон ҷойгир аст?",
+    options: ["Тоҷикистон", "Иёлоти Муттаҳидаи Амрико", "Канада", "Мексика"],
+    correctAnswer: "Иёлоти Муттаҳидаи Амрико",
+    countryCode: "US",
+    type: "country"
   },
   {
     id: "2", 
     question: "Дар кадом қитъа мисоли пирамидаҳо ҷойгир аст?",
     options: ["Осиё", "Африқо", "Аврупо", "Австралия ва Уқёнусия"],
     correctAnswer: "Африқо",
-    continentId: "africa"
+    continentId: "africa",
+    type: "continent"
+  },
+  {
+    id: "2b",
+    question: "Мисрро дар нақша пайдо кунед",
+    options: [],
+    correctAnswer: "EG",
+    countryCode: "EG",
+    type: "find-country"
+  },
+  {
+    id: "2c",
+    question: "Дар кадом кишвар пирамидаҳои машҳур ҷойгир аст?",
+    options: ["Миср", "Ироқ", "Эрон", "Туркия"],
+    correctAnswer: "Миср",
+    countryCode: "EG",
+    type: "country"
   },
   {
     id: "3",
     question: "Кадом қитъа дар сарди шадидтарин ҷойгир аст?",
     options: ["Антарктида", "Аврупо", "Осиё", "Австралия ва Уқёнусия"],
     correctAnswer: "Антарктида", 
-    continentId: "antarctica"
+    continentId: "antarctica",
+    type: "continent"
+  },
+  {
+    id: "3b",
+    question: "Русияро дар нақша пайдо кунед",
+    options: [],
+    correctAnswer: "RU",
+    countryCode: "RU",
+    type: "find-country"
+  },
+  {
+    id: "3c",
+    question: "Кадом кишвар калонтарин дар ҷаҳон аст?",
+    options: ["Русия", "Канада", "Чин", "Иёлоти Муттаҳидаи Амрико"],
+    correctAnswer: "Русия",
+    countryCode: "RU",
+    type: "country"
   },
   {
     id: "4",
     question: "Дар кадом қитъа амрикоӣҳо зиндагӣ мекунанд?",
     options: ["Амрикои Шимолӣ", "Африқо", "Осиё", "Аврупо"],
     correctAnswer: "Амрикои Шимолӣ",
-    continentId: "north-america"
+    continentId: "north-america",
+    type: "continent"
+  },
+  {
+    id: "4b",
+    question: "Бразилияро дар нақша пайдо кунед",
+    options: [],
+    correctAnswer: "BR",
+    countryCode: "BR",
+    type: "find-country"
+  },
+  {
+    id: "4c",
+    question: "Дар кадом кишвар забони португалӣ расмӣ аст?",
+    options: ["Аргентина", "Бразилия", "Чили", "Колумбия"],
+    correctAnswer: "Бразилия",
+    countryCode: "BR",
+    type: "country"
   },
   {
     id: "5",
     question: "Кадом қитъа ҳам давлат ва ҳам қитъа мебошад?",
     options: ["Африқо", "Австралия ва Уқёнусия", "Антарктида", "Аврупо"],
     correctAnswer: "Австралия ва Уқёнусия",
-    continentId: "australia"
+    continentId: "australia",
+    type: "continent"
+  },
+  {
+    id: "5b",
+    question: "Япониро дар нақша пайдо кунед",
+    options: [],
+    correctAnswer: "JP",
+    countryCode: "JP",
+    type: "find-country"
+  },
+  {
+    id: "5c",
+    question: "Дар кадом кишвар технологияи муосир хеле рушд ёфтааст?",
+    options: ["Япония", "Монголия", "Лаос", "Камбоҷа"],
+    correctAnswer: "Япония",
+    countryCode: "JP",
+    type: "country"
   }
 ];
 
@@ -69,6 +181,8 @@ export default function WorldMapGame() {
   const [selectedAnswer, setSelectedAnswer] = useState<string>();
   const [questions] = useState(generateQuestions());
   const [gameStarted, setGameStarted] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState<string>();
+  const [countryFeedback, setCountryFeedback] = useState<{ countryCode: string; isCorrect: boolean } | null>(null);
   
   const { playCorrectSound, playIncorrectSound, playClickSound } = useAudio();
 
@@ -76,6 +190,48 @@ export default function WorldMapGame() {
     if (soundEnabled) playClickSound();
     setSelectedContinent(continentId === selectedContinent ? undefined : continentId);
     console.log('Continent selected:', continentId);
+  };
+  
+  const handleCountryClick = (countryCode: string) => {
+    if (soundEnabled) playClickSound();
+    console.log('Country clicked:', countryCode);
+    
+    // Handle country-based game logic
+    if (gameMode === "quiz" && gameStarted && questions[currentQuestion].type === "find-country") {
+      const isCorrect = countryCode === questions[currentQuestion].correctAnswer;
+      
+      setCountryFeedback({ countryCode, isCorrect });
+      setSelectedAnswer(isCorrect ? "correct" : "incorrect");
+      setShowResult(true);
+      
+      if (isCorrect) {
+        setScore(prev => prev + 15); // Higher points for country identification
+        setCorrectAnswers(prev => prev + 1);
+        if (soundEnabled) playCorrectSound();
+      } else {
+        if (soundEnabled) playIncorrectSound();
+      }
+      
+      // Auto advance after feedback
+      setTimeout(() => {
+        setCountryFeedback(null);
+        if (currentQuestion < questions.length - 1) {
+          setCurrentQuestion(prev => prev + 1);
+          setShowResult(false);
+          setSelectedAnswer(undefined);
+        } else {
+          setLevel(prev => prev + 1);
+          setCurrentQuestion(0);
+          setShowResult(false);
+          setSelectedAnswer(undefined);
+        }
+      }, 2000);
+      
+      return;
+    }
+    
+    // For learning mode or general exploration
+    setSelectedCountry(countryCode === selectedCountry ? undefined : countryCode);
   };
 
   const handleModeSelect = (modeId: string) => {
@@ -125,6 +281,8 @@ export default function WorldMapGame() {
     setShowResult(false);
     setSelectedAnswer(undefined);
     setSelectedContinent(undefined);
+    setSelectedCountry(undefined);
+    setCountryFeedback(null);
     setGameStarted(false);
     console.log('Game reset');
   };
@@ -146,6 +304,8 @@ export default function WorldMapGame() {
     setCurrentQuestion(0);
     setShowResult(false);
     setSelectedAnswer(undefined);
+    setSelectedCountry(undefined);
+    setCountryFeedback(null);
   };
 
   const handleLearnMore = (continentId: string) => {
@@ -193,6 +353,9 @@ export default function WorldMapGame() {
                     onContinentClick={handleContinentClick}
                     hoveredContinent={hoveredContinent}
                     onContinentHover={setHoveredContinent}
+                    onCountryClick={handleCountryClick}
+                    selectedCountry={selectedCountry}
+                    countryFeedback={countryFeedback}
                   />
                 </CardContent>
               </Card>
@@ -244,16 +407,58 @@ export default function WorldMapGame() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="flex justify-center">
-              <QuestionDisplay
-                question={questions[currentQuestion].question}
-                options={questions[currentQuestion].options}
-                correctAnswer={questions[currentQuestion].correctAnswer}
-                selectedAnswer={selectedAnswer}
-                onAnswerSelect={handleAnswerSelect}
-                showResult={showResult}
-                questionNumber={currentQuestion + 1}
-                totalQuestions={questions.length}
-              />
+              {questions[currentQuestion].type === "find-country" ? (
+                <div className="w-full">
+                  <Card>
+                    <CardContent className="p-6 text-center space-y-4">
+                      <h3 className="text-xl font-bold">
+                        Савол {currentQuestion + 1} аз {questions.length}
+                      </h3>
+                      <p className="text-lg">
+                        {questions[currentQuestion].question}
+                      </p>
+                      {showResult && (
+                        <div className={`p-4 rounded-lg ${
+                          selectedAnswer === "correct" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" :
+                          "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                        }`}>
+                          <div className="flex items-center justify-center gap-2">
+                            {selectedAnswer === "correct" ? (
+                              <CheckCircle className="w-5 h-5 text-green-600" data-testid="icon-correct" />
+                            ) : (
+                              <XCircle className="w-5 h-5 text-red-600" data-testid="icon-incorrect" />
+                            )}
+                            <p className="font-bold" data-testid="text-feedback-result">
+                              {selectedAnswer === "correct" ? "Дурӯст!" : "Нодурӯст"}
+                            </p>
+                          </div>
+                          {selectedAnswer === "incorrect" && (
+                            <p className="text-sm mt-1" data-testid="text-correct-answer">
+                              Ҷавоби дурӯст: {countryFeedback?.countryCode && countryNamesTajik[countryFeedback.countryCode] 
+                                ? countryNamesTajik[countryFeedback.countryCode] 
+                                : countryFeedback?.countryCode}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      <p className="text-sm text-muted-foreground">
+                        Барои ҷавоб додан ба кишвар дар нақша клик кунед
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : (
+                <QuestionDisplay
+                  question={questions[currentQuestion].question}
+                  options={questions[currentQuestion].options}
+                  correctAnswer={questions[currentQuestion].correctAnswer}
+                  selectedAnswer={selectedAnswer}
+                  onAnswerSelect={handleAnswerSelect}
+                  showResult={showResult}
+                  questionNumber={currentQuestion + 1}
+                  totalQuestions={questions.length}
+                />
+              )}
             </div>
 
             <div>
@@ -267,6 +472,10 @@ export default function WorldMapGame() {
                     onContinentClick={handleContinentClick}
                     hoveredContinent={hoveredContinent}
                     onContinentHover={setHoveredContinent}
+                    onCountryClick={handleCountryClick}
+                    selectedCountry={selectedCountry}
+                    countryFeedback={countryFeedback}
+                    isFindCountryMode={questions[currentQuestion]?.type === "find-country"}
                   />
                 </CardContent>
               </Card>
@@ -386,6 +595,9 @@ export default function WorldMapGame() {
               onContinentClick={handleContinentClick}
               hoveredContinent={hoveredContinent}
               onContinentHover={setHoveredContinent}
+              onCountryClick={handleCountryClick}
+              selectedCountry={selectedCountry}
+              countryFeedback={countryFeedback}
             />
           </CardContent>
         </Card>

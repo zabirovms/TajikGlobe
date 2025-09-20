@@ -79,11 +79,18 @@ export default function QuestionDisplay({
                 ? 'bg-secondary/20 text-secondary-foreground' 
                 : 'bg-destructive/20 text-destructive-foreground'
             }`}>
-              <div className="text-lg font-bold">
-                {selectedAnswer === correctAnswer 
-                  ? '🎉 Офарин! Ҷавоб дуруст аст!'
-                  : '😔 Ҷавоби дуруст: ' + correctAnswer
-                }
+              <div className="flex items-center justify-center gap-2 text-lg font-bold">
+                {selectedAnswer === correctAnswer ? (
+                  <>
+                    <CheckCircle className="w-6 h-6 text-green-600" data-testid="icon-result-correct" />
+                    <span data-testid="text-result-correct">Офарин! Ҷавоб дуруст аст!</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-6 h-6 text-red-600" data-testid="icon-result-incorrect" />
+                    <span data-testid="text-result-incorrect">Ҷавоби дуруст: {correctAnswer}</span>
+                  </>
+                )}
               </div>
             </div>
           )}

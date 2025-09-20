@@ -280,13 +280,21 @@ interface WorldMapSVGProps {
   onContinentClick: (continentId: string) => void;
   hoveredContinent?: string;
   onContinentHover: (continentId: string | undefined) => void;
+  onCountryClick?: (countryCode: string) => void;
+  selectedCountry?: string;
+  countryFeedback?: { countryCode: string; isCorrect: boolean } | null;
+  isFindCountryMode?: boolean;
 }
 
 export default function WorldMapSVG({ 
   selectedContinent, 
   onContinentClick, 
   hoveredContinent,
-  onContinentHover 
+  onContinentHover,
+  onCountryClick,
+  selectedCountry,
+  countryFeedback,
+  isFindCountryMode = false
 }: WorldMapSVGProps) {
   const chartRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<am5.Root | null>(null);
@@ -395,11 +403,17 @@ export default function WorldMapSVG({
       return text;
     });
 
-    // Color countries by continent
+    // Color countries by continent with feedback override
     polygonSeries.mapPolygons.template.adapters.add("fill", (fill, target) => {
       const dataItem = target.dataItem;
       if (dataItem && dataItem.dataContext) {
         const countryCode = (dataItem.dataContext as any).id as string;
+        
+        // Show feedback colors if country feedback is active
+        if (countryFeedback && countryFeedback.countryCode === countryCode) {
+          return am5.color(countryFeedback.isCorrect ? "#10B981" : "#EF4444"); // Green for correct, red for incorrect
+        }
+        
         const continent = getContinentByCountry(countryCode);
         if (continent) {
           return am5.color(continent.color);
@@ -425,7 +439,13 @@ export default function WorldMapSVG({
         const countryCode = (target.dataItem.dataContext as any).id as string;
         const continent = getContinentByCountry(countryCode);
         
-        if (continent) {
+        // Call country click handler if provided (for country-specific games)
+        if (onCountryClick) {
+          onCountryClick(countryCode);
+        }
+        
+        // Call continent click handler for continent-based interactions (but not during find-country mode)
+        if (continent && !isFindCountryMode) {
           onContinentClick(continent.id);
           // Use the selectCountry function for proper rotation/zooming
           selectCountry(countryCode);
@@ -533,6 +553,21 @@ export default function WorldMapSVG({
       }
     }
   }, [selectedContinent]);
+
+  // Update country feedback highlighting
+  useEffect(() => {
+    if (!polygonSeriesRef.current || !countryFeedback) return;
+
+    // Force re-render of the specific country polygon to apply feedback colors
+    const dataItem = polygonSeriesRef.current.getDataItemById(countryFeedback.countryCode);
+    if (dataItem) {
+      const polygon = dataItem.get("mapPolygon");
+      if (polygon) {
+        // Trigger fill adapter re-evaluation by temporarily setting and clearing a property
+        polygon.set("fill", polygon.get("fill"));
+      }
+    }
+  }, [countryFeedback]);
 
   const toggleView = () => {
     if (isLoading) return; // Prevent multiple clicks during loading
