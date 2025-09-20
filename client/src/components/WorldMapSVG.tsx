@@ -1,70 +1,69 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import * as am5 from "@amcharts/amcharts5";
+import * as am5map from "@amcharts/amcharts5/map";
+import am5geodata_worldLow from "@amcharts/amcharts5/geodata/worldLow";
+import am5themes_Animated from "@amcharts/amcharts5/themes/Animated";
+import { Button } from "@/components/ui/button";
+import { Globe, Map } from "lucide-react";
 
 interface Continent {
   id: string;
   name: string;
   nameTajik: string;
   color: string;
-  path: string;
-  labelPosition: { x: number; y: number };
+  countries: string[]; // ISO country codes
 }
 
+// Map continents to their respective countries (ISO codes)
 const continents: Continent[] = [
   {
     id: "africa",
-    name: "Africa",
+    name: "Africa", 
     nameTajik: "Африқо",
-    color: "#10B981", // emerald-500
-    path: "M340 200 L440 210 L450 280 L420 350 L380 360 L350 340 L340 300 L330 250 Z",
-    labelPosition: { x: 390, y: 280 }
+    color: "#10B981",
+    countries: ["DZ", "AO", "BJ", "BW", "BF", "BI", "CM", "CV", "CF", "TD", "KM", "CG", "CD", "CI", "DJ", "EG", "GQ", "ER", "ET", "GA", "GM", "GH", "GN", "GW", "KE", "LS", "LR", "LY", "MG", "MW", "ML", "MR", "MU", "MA", "MZ", "NA", "NE", "NG", "RW", "ST", "SN", "SC", "SL", "SO", "ZA", "SS", "SD", "SZ", "TZ", "TG", "TN", "UG", "ZM", "ZW"]
   },
   {
     id: "asia",
     name: "Asia",
-    nameTajik: "Осиё",
-    color: "#F59E0B", // amber-500
-    path: "M450 180 L600 160 L650 200 L620 260 L580 270 L520 250 L480 220 Z",
-    labelPosition: { x: 550, y: 220 }
+    nameTajik: "Осиё", 
+    color: "#F59E0B",
+    countries: ["AF", "AM", "AZ", "BH", "BD", "BT", "BN", "KH", "CN", "CY", "GE", "IN", "ID", "IR", "IQ", "IL", "JP", "JO", "KZ", "KW", "KG", "LA", "LB", "MY", "MV", "MN", "MM", "NP", "KP", "OM", "PK", "PS", "PH", "QA", "SA", "SG", "KR", "LK", "SY", "TW", "TJ", "TH", "TL", "TR", "TM", "AE", "UZ", "VN", "YE"]
   },
   {
-    id: "europe",
-    name: "Europe", 
+    id: "europe", 
+    name: "Europe",
     nameTajik: "Аврупо",
-    color: "#8B5CF6", // violet-500
-    path: "M380 160 L460 150 L480 190 L450 200 L420 180 L400 170 Z",
-    labelPosition: { x: 430, y: 175 }
+    color: "#8B5CF6",
+    countries: ["AL", "AD", "AT", "BY", "BE", "BA", "BG", "HR", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IS", "IE", "IT", "XK", "LV", "LI", "LT", "LU", "MK", "MT", "MD", "MC", "ME", "NL", "NO", "PL", "PT", "RO", "RU", "SM", "RS", "SK", "SI", "ES", "SE", "CH", "UA", "GB", "VA"]
   },
   {
     id: "north-america",
     name: "North America",
     nameTajik: "Амрикои Шимолӣ",
-    color: "#EF4444", // red-500
-    path: "M120 140 L250 120 L280 180 L260 240 L200 260 L150 240 L100 190 Z",
-    labelPosition: { x: 190, y: 200 }
+    color: "#EF4444", 
+    countries: ["AG", "BS", "BB", "BZ", "CA", "CR", "CU", "DM", "DO", "SV", "GD", "GT", "HT", "HN", "JM", "MX", "NI", "PA", "KN", "LC", "VC", "TT", "US"]
   },
   {
-    id: "south-america", 
-    name: "South America",
+    id: "south-america",
+    name: "South America", 
     nameTajik: "Амрикои Ҷанубӣ",
-    color: "#06B6D4", // cyan-500
-    path: "M200 260 L280 270 L290 350 L270 420 L240 430 L220 400 L180 350 Z",
-    labelPosition: { x: 240, y: 340 }
+    color: "#06B6D4",
+    countries: ["AR", "BO", "BR", "CL", "CO", "EC", "FK", "GF", "GY", "PY", "PE", "SR", "UY", "VE"]
   },
   {
     id: "australia",
     name: "Australia & Oceania",
-    nameTajik: "Австралия ва Уқёнусия",
-    color: "#F97316", // orange-500
-    path: "M580 340 L650 330 L680 360 L660 390 L620 400 L580 380 Z",
-    labelPosition: { x: 630, y: 365 }
+    nameTajik: "Австралия ва Уқёнусия", 
+    color: "#F97316",
+    countries: ["AU", "FJ", "KI", "MH", "FM", "NR", "NZ", "PW", "PG", "WS", "SB", "TO", "TV", "VU"]
   },
   {
     id: "antarctica",
     name: "Antarctica",
     nameTajik: "Антарктида",
-    color: "#64748B", // slate-500
-    path: "M150 450 L650 460 L640 490 L160 480 Z",
-    labelPosition: { x: 400, y: 470 }
+    color: "#64748B",
+    countries: ["AQ"]
   }
 ];
 
@@ -81,70 +80,252 @@ export default function WorldMapSVG({
   hoveredContinent,
   onContinentHover 
 }: WorldMapSVGProps) {
-  return (
-    <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-blue-100 to-blue-200 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl overflow-hidden">
-      <svg
-        viewBox="0 0 800 500"
-        className="w-full h-full max-w-4xl max-h-96"
-        style={{ filter: 'drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1))' }}
-      >
-        {/* Ocean background */}
-        <rect width="800" height="500" fill="currentColor" className="text-blue-300 dark:text-blue-800/50" />
-        
-        {/* Grid lines for visual interest */}
-        <defs>
-          <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
-            <path d="M 50 0 L 0 0 0 50" fill="none" stroke="currentColor" strokeWidth="0.5" className="text-blue-200/50 dark:text-blue-700/30"/>
-          </pattern>
-        </defs>
-        <rect width="800" height="500" fill="url(#grid)" />
+  const chartRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<am5.Root | null>(null);
+  const chartInstanceRef = useRef<am5map.MapChart | null>(null);
+  const polygonSeriesRef = useRef<am5map.MapPolygonSeries | null>(null);
+  const [isGlobeView, setIsGlobeView] = useState(false);
 
-        {/* Continents */}
-        {continents.map((continent) => {
-          const isSelected = selectedContinent === continent.id;
-          const isHovered = hoveredContinent === continent.id;
+  // Helper function to get continent by country code
+  const getContinentByCountry = (countryCode: string): Continent | undefined => {
+    return continents.find(continent => 
+      continent.countries.includes(countryCode)
+    );
+  };
+
+  // Initialize map
+  useEffect(() => {
+    if (!chartRef.current) return;
+
+    // Create root
+    const root = am5.Root.new(chartRef.current);
+    rootRef.current = root;
+
+    // Set themes
+    root.setThemes([am5themes_Animated.new(root)]);
+
+    // Create chart
+    const chart = root.container.children.push(
+      am5map.MapChart.new(root, {
+        panX: isGlobeView ? "rotateX" : "translateX",
+        panY: isGlobeView ? "rotateY" : "translateY", 
+        projection: isGlobeView ? am5map.geoOrthographic() : am5map.geoMercator(),
+        paddingBottom: 20,
+        paddingTop: 20,
+        paddingLeft: 20,
+        paddingRight: 20
+      })
+    );
+    chartInstanceRef.current = chart;
+
+    // Create polygon series
+    const polygonSeries = chart.series.push(
+      am5map.MapPolygonSeries.new(root, {
+        geoJSON: am5geodata_worldLow,
+        exclude: [] // Don't exclude Antarctica for educational purposes
+      })
+    );
+    polygonSeriesRef.current = polygonSeries;
+
+    // Configure polygons
+    polygonSeries.mapPolygons.template.setAll({
+      tooltipText: "{name}",
+      toggleKey: "active",
+      interactive: true,
+      fill: am5.color("#E5E7EB"), // Default gray
+      stroke: am5.color("#FFFFFF"),
+      strokeWidth: 1
+    });
+
+    // Color countries by continent
+    polygonSeries.mapPolygons.template.adapters.add("fill", (fill, target) => {
+      const dataItem = target.dataItem;
+      if (dataItem) {
+        const countryCode = dataItem.get("id");
+        const continent = getContinentByCountry(countryCode);
+        if (continent) {
+          return am5.color(continent.color);
+        }
+      }
+      return am5.color("#E5E7EB");
+    });
+
+    // Hover state
+    polygonSeries.mapPolygons.template.states.create("hover", {
+      fill: am5.color("#3B82F6")
+    });
+
+    // Active state 
+    polygonSeries.mapPolygons.template.states.create("active", {
+      fill: am5.color("#1D4ED8")
+    });
+
+    // Handle clicks
+    polygonSeries.mapPolygons.template.on("active", function(active, target) {
+      if (target && target.dataItem) {
+        const countryCode = target.dataItem.get("id");
+        const continent = getContinentByCountry(countryCode);
+        
+        if (continent) {
+          onContinentClick(continent.id);
           
-          return (
-            <g key={continent.id}>
-              {/* Continent shape */}
-              <path
-                d={continent.path}
-                fill={continent.color}
-                stroke="#ffffff"
-                strokeWidth="3"
-                className={`cursor-pointer transition-all duration-200 ${
-                  isSelected ? 'brightness-110 scale-105' : 
-                  isHovered ? 'brightness-105' : ''
-                }`}
-                data-continent={continent.id}
-                data-testid={`continent-${continent.id}`}
-                onClick={() => onContinentClick(continent.id)}
-                onMouseEnter={() => onContinentHover(continent.id)}
-                onMouseLeave={() => onContinentHover(undefined)}
-                style={{
-                  transformOrigin: `${continent.labelPosition.x}px ${continent.labelPosition.y}px`,
-                  filter: isSelected ? 'brightness(1.1) drop-shadow(0 0 10px rgba(0,0,0,0.3))' : 
-                          isHovered ? 'brightness(1.05)' : 'none'
-                }}
+          // For globe view, rotate to show the country
+          if (isGlobeView) {
+            const centroid = target.geoCentroid();
+            if (centroid) {
+              chart.animate({ 
+                key: "rotationX", 
+                to: -centroid.longitude, 
+                duration: 1000, 
+                easing: am5.ease.inOut(am5.ease.cubic) 
+              });
+              chart.animate({ 
+                key: "rotationY", 
+                to: -centroid.latitude, 
+                duration: 1000, 
+                easing: am5.ease.inOut(am5.ease.cubic) 
+              });
+            }
+          } else {
+            // For flat view, zoom to the clicked country
+            polygonSeries.zoomToDataItem(target.dataItem);
+          }
+        }
+      }
+    });
+
+    // Handle mouse events
+    polygonSeries.mapPolygons.template.on("pointerover", function(ev) {
+      const target = ev.target;
+      if (target && target.dataItem) {
+        const countryCode = target.dataItem.get("id");
+        const continent = getContinentByCountry(countryCode);
+        if (continent) {
+          onContinentHover(continent.id);
+        }
+      }
+    });
+
+    polygonSeries.mapPolygons.template.on("pointerout", function() {
+      onContinentHover(undefined);
+    });
+
+    // Add globe-specific features
+    if (isGlobeView) {
+      // Background series for globe
+      const backgroundSeries = chart.series.push(am5map.MapPolygonSeries.new(root, {}));
+      backgroundSeries.mapPolygons.template.setAll({
+        fill: am5.color("#93C5FD"),
+        fillOpacity: 0.3,
+        strokeOpacity: 0
+      });
+      backgroundSeries.data.push({
+        geometry: am5map.getGeoRectangle(90, 180, -90, -180)
+      });
+
+      // Add graticule (grid lines)
+      const graticuleSeries = chart.series.unshift(
+        am5map.GraticuleSeries.new(root, { step: 10 })
+      );
+      graticuleSeries.mapLines.template.set("strokeOpacity", 0.1);
+    }
+
+    // Add zoom control for flat view
+    if (!isGlobeView) {
+      const zoomControl = chart.set("zoomControl", am5map.ZoomControl.new(root, {}));
+      zoomControl.homeButton.set("visible", true);
+
+      // Click on water to zoom out
+      chart.chartContainer.get("background")?.events.on("click", function() {
+        chart.goHome();
+      });
+    }
+
+    // Animate on load
+    chart.appear(1000, 100);
+
+    return () => {
+      if (rootRef.current) {
+        rootRef.current.dispose();
+        rootRef.current = null;
+        chartInstanceRef.current = null;
+        polygonSeriesRef.current = null;
+      }
+    };
+  }, [isGlobeView, onContinentClick, onContinentHover]);
+
+  // Update selected continent highlighting
+  useEffect(() => {
+    if (!polygonSeriesRef.current) return;
+
+    // Reset all countries
+    polygonSeriesRef.current.mapPolygons.each((polygon) => {
+      polygon.set("active", false);
+    });
+
+    // Highlight selected continent
+    if (selectedContinent) {
+      const continent = continents.find(c => c.id === selectedContinent);
+      if (continent) {
+        continent.countries.forEach(countryCode => {
+          const dataItem = polygonSeriesRef.current?.getDataItemById(countryCode);
+          if (dataItem) {
+            const polygon = dataItem.get("mapPolygon");
+            polygon?.set("active", true);
+          }
+        });
+      }
+    }
+  }, [selectedContinent]);
+
+  const toggleView = () => {
+    setIsGlobeView(!isGlobeView);
+  };
+
+  return (
+    <div className="w-full h-full flex flex-col bg-gradient-to-b from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl overflow-hidden">
+      {/* View Toggle */}
+      <div className="flex justify-center p-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={toggleView}
+          className="gap-2"
+          data-testid="button-toggle-view"
+        >
+          {isGlobeView ? <Map className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+          {isGlobeView ? "Нақшаи тахт" : "Кураи замин"}
+        </Button>
+      </div>
+      
+      {/* Map Container */}
+      <div 
+        ref={chartRef}
+        className="flex-1 min-h-0"
+        style={{ width: '100%', height: '100%' }}
+        data-testid="map-container"
+      />
+      
+      {/* Legend */}
+      <div className="p-3 bg-white/50 dark:bg-gray-800/50">
+        <div className="text-center text-sm text-muted-foreground mb-2">
+          Қитъаҳо / Continents
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {continents.filter(c => c.id !== "antarctica").map((continent) => (
+            <div
+              key={continent.id}
+              className="flex items-center gap-1 text-xs"
+            >
+              <div 
+                className="w-3 h-3 rounded-full"
+                style={{ backgroundColor: continent.color }}
               />
-              
-              {/* Continent label */}
-              <text
-                x={continent.labelPosition.x}
-                y={continent.labelPosition.y}
-                textAnchor="middle"
-                className="fill-white font-bold text-sm pointer-events-none"
-                style={{ 
-                  textShadow: '1px 1px 2px rgba(0,0,0,0.8)',
-                  fontSize: '14px'
-                }}
-              >
-                {continent.nameTajik}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+              <span>{continent.nameTajik}</span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
