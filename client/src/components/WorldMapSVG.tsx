@@ -140,8 +140,8 @@ export default function WorldMapSVG({
     // Color countries by continent
     polygonSeries.mapPolygons.template.adapters.add("fill", (fill, target) => {
       const dataItem = target.dataItem;
-      if (dataItem) {
-        const countryCode = dataItem.dataContext?.id as string;
+      if (dataItem && dataItem.dataContext) {
+        const countryCode = (dataItem.dataContext as any).id as string;
         const continent = getContinentByCountry(countryCode);
         if (continent) {
           return am5.color(continent.color);
@@ -160,10 +160,11 @@ export default function WorldMapSVG({
       fill: am5.color("#1D4ED8")
     });
 
-    // Handle clicks
-    polygonSeries.mapPolygons.template.on("active", function(active, target) {
-      if (target && target.dataItem) {
-        const countryCode = target.dataItem.dataContext?.id as string;
+    // Handle clicks - using events.on for proper amCharts5 syntax
+    polygonSeries.mapPolygons.template.events.on("click", function(ev) {
+      const target = ev.target;
+      if (target && target.dataItem && target.dataItem.dataContext) {
+        const countryCode = (target.dataItem.dataContext as any).id as string;
         const continent = getContinentByCountry(countryCode);
         
         if (continent) {
@@ -176,19 +177,19 @@ export default function WorldMapSVG({
               chart.animate({ 
                 key: "rotationX", 
                 to: -centroid.longitude, 
-                duration: 1000, 
+                duration: 1500, 
                 easing: am5.ease.inOut(am5.ease.cubic) 
               });
               chart.animate({ 
                 key: "rotationY", 
                 to: -centroid.latitude, 
-                duration: 1000, 
+                duration: 1500, 
                 easing: am5.ease.inOut(am5.ease.cubic) 
               });
             }
           } else {
             // For flat view, zoom to the clicked country
-            polygonSeries.zoomToDataItem(target.dataItem as am5.DataItem<am5map.IMapPolygonSeriesDataItem>);
+            polygonSeries.zoomToDataItem(target.dataItem as any);
           }
         }
       }
@@ -197,8 +198,8 @@ export default function WorldMapSVG({
     // Handle mouse events
     polygonSeries.mapPolygons.template.events.on("pointerover", function(ev) {
       const target = ev.target;
-      if (target && target.dataItem) {
-        const countryCode = target.dataItem.dataContext?.id as string;
+      if (target && target.dataItem && target.dataItem.dataContext) {
+        const countryCode = (target.dataItem.dataContext as any).id as string;
         const continent = getContinentByCountry(countryCode);
         if (continent) {
           onContinentHover(continent.id);
