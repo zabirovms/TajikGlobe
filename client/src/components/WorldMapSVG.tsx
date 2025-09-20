@@ -85,6 +85,8 @@ export default function WorldMapSVG({
   const chartInstanceRef = useRef<am5map.MapChart | null>(null);
   const polygonSeriesRef = useRef<am5map.MapPolygonSeries | null>(null);
   const [isGlobeView, setIsGlobeView] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const loadingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const previousPolygonRef = useRef<am5map.MapPolygon | null>(null);
 
   // Helper function to get continent by country code
@@ -263,8 +265,25 @@ export default function WorldMapSVG({
 
     // Animate on load
     chart.appear(1000, 100);
+    
+    // Use a reliable event to clear loading state when chart is ready
+    root.events.once("frameended", () => {
+      setIsLoading(false);
+    });
+    
+    // Fallback timeout to ensure loading state is cleared
+    const fallbackTimeout = setTimeout(() => {
+      setIsLoading(false);
+    }, 2000);
 
     return () => {
+      // Clear timeouts on cleanup
+      clearTimeout(fallbackTimeout);
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
+      
       if (rootRef.current) {
         rootRef.current.dispose();
         rootRef.current = null;
@@ -299,7 +318,18 @@ export default function WorldMapSVG({
   }, [selectedContinent]);
 
   const toggleView = () => {
-    setIsGlobeView(!isGlobeView);
+    if (isLoading) return; // Prevent multiple clicks during loading
+    
+    setIsLoading(true);
+    // Clear any existing timeout
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current);
+    }
+    
+    // Small delay to show loading state before recreating chart
+    loadingTimeoutRef.current = setTimeout(() => {
+      setIsGlobeView(!isGlobeView);
+    }, 100);
   };
 
   return (
@@ -310,6 +340,7 @@ export default function WorldMapSVG({
           variant="outline"
           size="sm"
           onClick={toggleView}
+          disabled={isLoading}
           className="gap-2"
           data-testid="button-toggle-view"
         >
@@ -319,12 +350,24 @@ export default function WorldMapSVG({
       </div>
       
       {/* Map Container */}
-      <div 
-        ref={chartRef}
-        className="flex-1 min-h-0"
-        style={{ width: '100%', height: '100%' }}
-        data-testid="map-container"
-      />
+      <div className="flex-1 min-h-0 relative">
+        {isLoading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 z-10">
+            <div className="text-center">
+              <div className="w-8 h-8 border-4 border-blue-300 border-t-blue-600 rounded-full animate-spin mx-auto mb-2"></div>
+              <p className="text-sm text-muted-foreground">
+                {!isGlobeView ? "Тайёр кардани кураи замин..." : "Тайёр кардани нақша..."}
+              </p>
+            </div>
+          </div>
+        )}
+        <div 
+          ref={chartRef}
+          className="w-full h-full"
+          style={{ width: '100%', height: '100%' }}
+          data-testid="map-container"
+        />
+      </div>
       
       {/* Legend */}
       <div className="p-3 bg-white/50 dark:bg-gray-800/50">
