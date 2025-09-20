@@ -275,6 +275,8 @@ const continents: Continent[] = [
   }
 ];
 
+type ColorMode = "continents" | "unique" | "plain";
+
 interface WorldMapSVGProps {
   selectedContinent?: string;
   onContinentClick: (continentId: string) => void;
@@ -284,6 +286,7 @@ interface WorldMapSVGProps {
   selectedCountry?: string;
   countryFeedback?: { countryCode: string; isCorrect: boolean } | null;
   isFindCountryMode?: boolean;
+  colorMode?: ColorMode;
 }
 
 export default function WorldMapSVG({ 
@@ -294,7 +297,8 @@ export default function WorldMapSVG({
   onCountryClick,
   selectedCountry,
   countryFeedback,
-  isFindCountryMode = false
+  isFindCountryMode = false,
+  colorMode = "continents"
 }: WorldMapSVGProps) {
   const chartRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<am5.Root | null>(null);
@@ -304,12 +308,51 @@ export default function WorldMapSVG({
   const [isLoading, setIsLoading] = useState(false);
   const loadingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const previousPolygonRef = useRef<am5map.MapPolygon | null>(null);
+  const colorModeRef = useRef<ColorMode>(colorMode);
 
   // Helper function to get continent by country code
   const getContinentByCountry = (countryCode: string): Continent | undefined => {
     return continents.find(continent => 
       continent.countries.includes(countryCode)
     );
+  };
+
+  // Generate unique color for each country
+  const getUniqueCountryColor = (countryCode: string): string => {
+    // Simple hash function to generate consistent colors
+    let hash = 0;
+    for (let i = 0; i < countryCode.length; i++) {
+      hash = countryCode.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    
+    // Convert hash to RGB color with good saturation and lightness
+    const hue = Math.abs(hash) % 360;
+    const saturation = 0.7 + (Math.abs(hash) % 100) / 500; // 0.7-0.9
+    const lightness = 0.5 + (Math.abs(hash) % 100) / 500; // 0.5-0.7
+    
+    // HSL to RGB conversion
+    const c = (1 - Math.abs(2 * lightness - 1)) * saturation;
+    const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const m = lightness - c / 2;
+    
+    let r = 0, g = 0, b = 0;
+    if (0 <= hue && hue < 60) {
+      r = c; g = x; b = 0;
+    } else if (60 <= hue && hue < 120) {
+      r = x; g = c; b = 0;
+    } else if (120 <= hue && hue < 180) {
+      r = 0; g = c; b = x;
+    } else if (180 <= hue && hue < 240) {
+      r = 0; g = x; b = c;
+    } else if (240 <= hue && hue < 300) {
+      r = x; g = 0; b = c;
+    } else if (300 <= hue && hue < 360) {
+      r = c; g = 0; b = x;
+    }
+    
+    // Convert to hex
+    const toHex = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   };
 
   // Function to select and center on a country (based on amCharts examples)
@@ -403,23 +446,35 @@ export default function WorldMapSVG({
       return text;
     });
 
-    // Color countries by continent with feedback override
+    // Color countries based on selected mode with feedback override
     polygonSeries.mapPolygons.template.adapters.add("fill", (fill, target) => {
       const dataItem = target.dataItem;
       if (dataItem && dataItem.dataContext) {
         const countryCode = (dataItem.dataContext as any).id as string;
         
-        // Show feedback colors if country feedback is active
+        // Show feedback colors if country feedback is active (for game modes)
         if (countryFeedback && countryFeedback.countryCode === countryCode) {
           return am5.color(countryFeedback.isCorrect ? "#10B981" : "#EF4444"); // Green for correct, red for incorrect
         }
         
-        const continent = getContinentByCountry(countryCode);
-        if (continent) {
-          return am5.color(continent.color);
+        // Apply color based on current mode (using ref to avoid stale closure)
+        switch (colorModeRef.current) {
+          case "continents": {
+            const continent = getContinentByCountry(countryCode);
+            if (continent) {
+              return am5.color(continent.color);
+            }
+            break;
+          }
+          case "unique": {
+            return am5.color(getUniqueCountryColor(countryCode));
+          }
+          case "plain": {
+            return am5.color("#64748B"); // Neutral slate color
+          }
         }
       }
-      return am5.color("#E5E7EB");
+      return am5.color("#E5E7EB"); // Default fallback
     });
 
     // Hover state
@@ -568,6 +623,20 @@ export default function WorldMapSVG({
       }
     }
   }, [countryFeedback]);
+
+  // Update colors when colorMode changes
+  useEffect(() => {
+    // Keep ref in sync with prop
+    colorModeRef.current = colorMode;
+    
+    if (!polygonSeriesRef.current) return;
+
+    // Force re-render of all polygons to apply new color mode
+    polygonSeriesRef.current.mapPolygons.each((polygon) => {
+      // Trigger fill adapter re-evaluation
+      polygon.set("fill", polygon.get("fill"));
+    });
+  }, [colorMode]);
 
   const toggleView = () => {
     if (isLoading) return; // Prevent multiple clicks during loading

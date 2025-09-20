@@ -3,13 +3,13 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import WorldMapGame from "@/components/WorldMapGame";
+import InteractiveMap from "@/components/InteractiveMap";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={WorldMapGame} />
+      <Route path="/" component={InteractiveMap} />
       <Route component={NotFound} />
     </Switch>
   );
