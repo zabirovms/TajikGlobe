@@ -100,29 +100,32 @@ export default function WorldMapSVG({
   const selectCountry = (countryId: string) => {
     if (!polygonSeriesRef.current || !chartInstanceRef.current) return;
     
-    const dataItem = polygonSeriesRef.current.getDataItemById(countryId);
-    const target = dataItem?.get("mapPolygon");
-    
-    if (target && isGlobeView) {
-      const centroid = target.geoCentroid();
-      if (centroid) {
-        chartInstanceRef.current.animate({ 
-          key: "rotationX", 
-          to: -centroid.longitude, 
-          duration: 1500, 
-          easing: am5.ease.inOut(am5.ease.cubic) 
-        });
-        chartInstanceRef.current.animate({ 
-          key: "rotationY", 
-          to: -centroid.latitude, 
-          duration: 1500, 
-          easing: am5.ease.inOut(am5.ease.cubic) 
-        });
+    // Small delay to ensure chart is fully loaded
+    setTimeout(() => {
+      const dataItem = polygonSeriesRef.current?.getDataItemById(countryId);
+      const target = dataItem?.get("mapPolygon");
+      
+      if (target && isGlobeView) {
+        const centroid = target.geoCentroid();
+        if (centroid) {
+          chartInstanceRef.current?.animate({ 
+            key: "rotationX", 
+            to: -centroid.longitude, 
+            duration: 1500, 
+            easing: am5.ease.inOut(am5.ease.cubic) 
+          });
+          chartInstanceRef.current?.animate({ 
+            key: "rotationY", 
+            to: -centroid.latitude, 
+            duration: 1500, 
+            easing: am5.ease.inOut(am5.ease.cubic) 
+          });
+        }
+      } else if (target && !isGlobeView) {
+        // For flat view, zoom to the country
+        polygonSeriesRef.current?.zoomToDataItem(dataItem as any);
       }
-    } else if (target && !isGlobeView) {
-      // For flat view, zoom to the country
-      polygonSeriesRef.current.zoomToDataItem(dataItem as any);
-    }
+    }, 100);
   };
 
   // Initialize map
@@ -193,13 +196,9 @@ export default function WorldMapSVG({
     });
 
     // Handle clicks - improved based on amCharts examples  
-    polygonSeries.mapPolygons.template.on("active", function(active, target) {
-      // Clear previous selection
-      if (previousPolygonRef.current && previousPolygonRef.current !== target) {
-        previousPolygonRef.current.set("active", false);
-      }
-      
-      if (target && target.get("active") && target.dataItem && target.dataItem.dataContext) {
+    polygonSeries.mapPolygons.template.events.on("click", function(ev) {
+      const target = ev.target;
+      if (target && target.dataItem && target.dataItem.dataContext) {
         const countryCode = (target.dataItem.dataContext as any).id as string;
         const continent = getContinentByCountry(countryCode);
         
@@ -208,11 +207,6 @@ export default function WorldMapSVG({
           // Use the selectCountry function for proper rotation/zooming
           selectCountry(countryCode);
         }
-        
-        previousPolygonRef.current = target;
-      } else if (target && !target.get("active")) {
-        // When deselected, go home
-        chart.goHome();
       }
     });
 
@@ -291,7 +285,7 @@ export default function WorldMapSVG({
         polygonSeriesRef.current = null;
       }
     };
-  }, [isGlobeView, onContinentClick, onContinentHover]);
+  }, [isGlobeView]);
 
   // Update selected continent highlighting
   useEffect(() => {
